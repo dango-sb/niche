@@ -1,0 +1,650 @@
+a<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>нишевая тулуза</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #F7F4EF;
+      --surface: #FFFFFF;
+      --border: #E2DDD6;
+      --text: #1A1714;
+      --muted: #8A8178;
+      --accent: #C1440E;
+      --accent-light: #FAECE7;
+      --radius: 12px;
+      --shadow: 0 2px 12px rgba(0,0,0,0.10);
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 10px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      z-index: 1000;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 22px;
+      color: var(--text);
+      letter-spacing: -0.5px;
+      white-space: nowrap;
+    }
+
+    .logo em { color: var(--accent); font-style: normal; }
+
+    .city-label {
+      font-size: 12px;
+      color: var(--muted);
+      border-left: 1px solid var(--border);
+      padding-left: 12px;
+      white-space: nowrap;
+    }
+
+    .filters {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+
+    .filter-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 12px;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .filter-btn:hover { border-color: var(--accent); color: var(--text); }
+
+    .filter-btn.active {
+      background: var(--accent-light);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .filter-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .style-switcher { display: flex; gap: 4px; flex-shrink: 0; }
+
+    .style-btn {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 11px;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .style-btn.active { background: var(--text); color: #fff; border-color: var(--text); }
+
+    /* ── КНОПКА + ── */
+    .add-place-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 20px;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s;
+      line-height: 1;
+    }
+
+    .add-place-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .add-place-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+
+    /* ── MAP ── */
+    #map { flex: 1; z-index: 1; }
+    #map.adding-mode { cursor: crosshair !important; }
+    #map.adding-mode .leaflet-interactive { cursor: crosshair !important; }
+
+    /* ── МАРКЕРЫ ── */
+    .karta-pin {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .karta-pin-circle {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      border: 3px solid white;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.22);
+      transition: transform 0.15s;
+    }
+
+    .karta-pin-circle:hover { transform: scale(1.18); }
+
+    .karta-pin-tail {
+      width: 0; height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top-width: 9px;
+      border-top-style: solid;
+      margin-top: -2px;
+    }
+
+    /* ── ПОПАП ── */
+    .leaflet-popup-content-wrapper {
+      border-radius: var(--radius) !important;
+      box-shadow: var(--shadow) !important;
+      border: 1px solid var(--border) !important;
+      padding: 0 !important;
+      overflow: hidden;
+    }
+
+    .leaflet-popup-content { margin: 0 !important; width: 240px !important; }
+    .leaflet-popup-tip-container { display: none; }
+    .leaflet-popup-close-button { color: var(--muted) !important; font-size: 18px !important; top: 8px !important; right: 10px !important; }
+
+    .popup-header { padding: 14px 16px 10px; border-bottom: 1px solid var(--border); }
+
+    .popup-cat-row { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+    .popup-cat-icon { font-size: 16px; line-height: 1; }
+    .popup-cat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .popup-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 16px;
+      color: var(--text);
+      line-height: 1.3;
+    }
+
+    .popup-body { padding: 10px 16px 14px; }
+
+    .popup-desc { font-size: 13px; color: var(--muted); line-height: 1.6; margin-bottom: 10px; }
+
+    .popup-addr {
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .popup-addr svg { flex-shrink: 0; margin-top: 1px; }
+
+    /* ── КНОПКА УДАЛИТЬ В ПОПАПЕ ── */
+    .popup-delete-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid #fcc;
+      background: #fff5f5;
+      color: #c0392b;
+      font-size: 12px;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .popup-delete-btn:hover { background: #ffe0e0; border-color: #c0392b; }
+
+    /* ── ФОРМА В ПОПАПЕ ── */
+    .popup-form { padding: 12px 16px 14px; }
+
+    .popup-form label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 3px;
+      margin-top: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .popup-form label:first-child { margin-top: 0; }
+
+    .popup-form input,
+    .popup-form select,
+    .popup-form textarea {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: 'Inter', sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      outline: none;
+    }
+
+    .popup-form input:focus,
+    .popup-form select:focus,
+    .popup-form textarea:focus { border-color: var(--accent); }
+
+    .popup-form textarea { resize: vertical; min-height: 56px; }
+
+    .popup-form-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .btn-save {
+      flex: 1;
+      padding: 6px;
+      border-radius: 8px;
+      border: none;
+      background: var(--accent);
+      color: white;
+      font-size: 13px;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .btn-save:hover { opacity: 0.85; }
+
+    .btn-cancel {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 13px;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 18px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      flex-shrink: 0;
+      z-index: 1000;
+    }
+
+    .count-badge {
+      background: var(--accent-light);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 500;
+      font-size: 11px;
+    }
+
+    /* ── ПОДСКАЗКА В РЕЖИМЕ ДОБАВЛЕНИЯ ── */
+    #adding-hint {
+      display: none;
+      color: var(--accent);
+      font-weight: 500;
+      animation: pulse 1.5s infinite;
+    }
+
+    #adding-hint.visible { display: block; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    #coords {
+      font-variant-numeric: tabular-nums;
+      min-width: 160px;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">K<em>a</em>rta</div>
+  <div class="city-label">Toulouse</div>
+
+  <div class="filters" id="filters">
+    <button class="filter-btn active" data-cat="all">
+      <span class="filter-dot" style="background:#888"></span>Все места
+    </button>
+    <button class="filter-btn" data-cat="food">
+      <span class="filter-dot" style="background:#E24B4A"></span>🍕 Еда
+    </button>
+    <button class="filter-btn" data-cat="bakery">
+      <span class="filter-dot" style="background:#BA7517"></span>🥐 Выпечка
+    </button>
+    <button class="filter-btn" data-cat="cinema">
+      <span class="filter-dot" style="background:#7F77DD"></span>🎬 Кино
+    </button>
+    <button class="filter-btn" data-cat="music">
+      <span class="filter-dot" style="background:#1D9E75"></span>🎵 Музыка
+    </button>
+    <button class="filter-btn" data-cat="nature">
+      <span class="filter-dot" style="background:#639922"></span>🌿 Красота
+    </button>
+    <button class="filter-btn" data-cat="mystery">
+      <span class="filter-dot" style="background:#D4537E"></span>🔮 Загадка
+    </button>
+    <button class="filter-btn" data-cat="cafe">
+      <span class="filter-dot" style="background:#5DCAA5"></span>☕ Кафе
+    </button>
+  </div>
+
+  <div class="style-switcher">
+    <button class="style-btn" data-style="minimal">Минимал</button>
+    <button class="style-btn" data-style="dark">Тёмная</button>
+  </div>
+
+  <button class="add-place-btn" id="addBtn" title="Добавить место">+</button>
+</header>
+
+<div id="map"></div>
+
+<footer>
+  <div>
+    Мест на карте: <span class="count-badge" id="count">0</span>
+  </div>
+  <div id="adding-hint">← Нажмите на карту чтобы добавить точку</div>
+  <div id="coords">—</div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="places.js"></script>
+<script>
+
+  /* ── TILE LAYERS ── */
+  const tileLayers = {
+    light:   L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '© OpenStreetMap © CARTO', maxZoom: 19 }),
+    minimal: L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',           { attribution: '© OpenStreetMap © CARTO', maxZoom: 19 }),
+    dark:    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',            { attribution: '© OpenStreetMap © CARTO', maxZoom: 19 }),
+    topo:    L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',                         { attribution: '© OpenStreetMap © OpenTopoMap', maxZoom: 17 })
+  };
+
+  /* ── КАТЕГОРИИ ── */
+  const catConfig = {
+    food:    { color: '#E24B4A', label: 'Еда',     emoji: '🍕' },
+    bakery:  { color: '#BA7517', label: 'Выпечка',  emoji: '🥐' },
+    cinema:  { color: '#7F77DD', label: 'Кино',     emoji: '🎬' },
+    music:   { color: '#1D9E75', label: 'Музыка',   emoji: '🎵' },
+    nature:  { color: '#639922', label: 'Красота',  emoji: '🌿' },
+    mystery: { color: '#D4537E', label: 'Загадка',  emoji: '🔮' },
+    cafe:    { color: '#5DCAA5', label: 'Кафе',     emoji: '☕' },
+  };
+
+  /* ── КАРТА ── */
+  const map = L.map('map', { center: [43.6047, 1.4442], zoom: 14 });
+  let currentLayer = tileLayers.minimal.addTo(map);
+
+  /* ── МАРКЕРЫ ── */
+  let allMarkers = [];
+  let activeFilter = 'all';
+
+  function updateCount() {
+    const visible = allMarkers.filter(m =>
+      activeFilter === 'all' || m._placeCategory === activeFilter
+    ).length;
+    document.getElementById('count').textContent = visible;
+  }
+
+  function buildPopup(place, isUser) {
+    const cfg = catConfig[place.category] || { color: '#888', label: place.category, emoji: '📍' };
+    const deleteBtn = isUser
+      ? `<button class="popup-delete-btn" onclick="deletePlace('${place.id}')">✕ Удалить это место</button>`
+      : '';
+    return `
+      <div class="popup-header">
+        <div class="popup-cat-row">
+          <span class="popup-cat-icon">${cfg.emoji}</span>
+          <span class="popup-cat-label">${cfg.label}</span>
+        </div>
+        <div class="popup-name">${place.name}</div>
+      </div>
+      <div class="popup-body">
+        <div class="popup-desc">${place.description || '—'}</div>
+        <div class="popup-addr">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+          </svg>
+          <span>${place.address || '—'}</span>
+        </div>
+        ${deleteBtn}
+      </div>`;
+  }
+
+  function createMarker(place, isUser = false) {
+    const cfg = catConfig[place.category] || { color: '#888', label: place.category, emoji: '📍' };
+    const icon = L.divIcon({
+      html: `<div class="karta-pin">
+               <div class="karta-pin-circle" style="background:${cfg.color}">${cfg.emoji}</div>
+               <div class="karta-pin-tail" style="border-top-color:${cfg.color}"></div>
+             </div>`,
+      className: '',
+      iconSize: [38, 50],
+      iconAnchor: [19, 50],
+      popupAnchor: [0, -52]
+    });
+
+    const marker = L.marker([place.lat, place.lng], { icon });
+    marker.bindPopup(buildPopup(place, isUser), { maxWidth: 240 });
+    marker._placeCategory = place.category;
+    marker._placeId = place.id || null;
+    marker._isUser = isUser;
+
+    // Скрыть если не совпадает с фильтром
+    marker.addTo(map);
+    if (activeFilter !== 'all' && place.category !== activeFilter) {
+      marker.setOpacity(0.15);
+    }
+
+    allMarkers.push(marker);
+    updateCount();
+    return marker;
+  }
+
+  /* ── ЗАГРУЗИТЬ БАЗОВЫЕ МЕСТА (из places.js) ── */
+  places.forEach(p => createMarker(p, false));
+
+  /* ── ЗАГРУЗИТЬ СОХРАНЁННЫЕ МЕСТА (из data.csv через сервер) ── */
+  fetch('/api/places')
+    .then(r => r.json())
+    .then(data => {
+      data.forEach(p => createMarker(p, true));
+    })
+    .catch(() => {
+      console.warn('Сервер не отвечает — пользовательские места не загружены.');
+    });
+
+  /* ── УДАЛИТЬ МЕСТО ── */
+  window.deletePlace = function(id) {
+    if (!confirm('Удалить это место?')) return;
+    fetch(`/api/places/${id}`, { method: 'DELETE' })
+      .then(r => r.json())
+      .then(() => {
+        const idx = allMarkers.findIndex(m => m._placeId === id);
+        if (idx !== -1) {
+          allMarkers[idx].remove();
+          allMarkers.splice(idx, 1);
+        }
+        map.closePopup();
+        updateCount();
+      });
+  };
+
+  /* ── РЕЖИМ ДОБАВЛЕНИЯ ── */
+  let addingMode = false;
+  const addBtn = document.getElementById('addBtn');
+  const addingHint = document.getElementById('adding-hint');
+  const mapEl = document.getElementById('map');
+
+  addBtn.addEventListener('click', () => {
+    addingMode = !addingMode;
+    addBtn.classList.toggle('active', addingMode);
+    addingHint.classList.toggle('visible', addingMode);
+    mapEl.classList.toggle('adding-mode', addingMode);
+  });
+
+  /* ── КЛИК ПО КАРТЕ: показать форму ── */
+  map.on('click', function(e) {
+    if (!addingMode) return;
+
+    const { lat, lng } = e.latlng;
+
+    // Выключаем режим
+    addingMode = false;
+    addBtn.classList.remove('active');
+    addingHint.classList.remove('visible');
+    mapEl.classList.remove('adding-mode');
+
+    // Опции категорий
+    const catOptions = Object.entries(catConfig)
+      .map(([key, cfg]) => `<option value="${key}">${cfg.emoji} ${cfg.label}</option>`)
+      .join('');
+
+    const formHtml = `
+      <div class="popup-header">
+        <div class="popup-name">Новое место</div>
+      </div>
+      <div class="popup-form">
+        <label>Название</label>
+        <input id="f-name" type="text" placeholder="Например: Le Petit Café" />
+        <label>Категория</label>
+        <select id="f-cat">${catOptions}</select>
+        <label>Адрес</label>
+        <input id="f-addr" type="text" placeholder="Улица, номер" />
+        <label>Описание</label>
+        <textarea id="f-desc" placeholder="Что тут особенного?"></textarea>
+        <div class="popup-form-actions">
+          <button class="btn-save" onclick="saveNewPlace(${lat}, ${lng})">Сохранить</button>
+          <button class="btn-cancel" onclick="map.closePopup()">Отмена</button>
+        </div>
+      </div>`;
+
+    L.popup({ maxWidth: 260, closeButton: true })
+      .setLatLng([lat, lng])
+      .setContent(formHtml)
+      .openOn(map);
+
+    setTimeout(() => document.getElementById('f-name')?.focus(), 100);
+  });
+
+  /* ── СОХРАНИТЬ НОВОЕ МЕСТО ── */
+  window.saveNewPlace = function(lat, lng) {
+    const name = document.getElementById('f-name').value.trim();
+    const category = document.getElementById('f-cat').value;
+    const address = document.getElementById('f-addr').value.trim();
+    const description = document.getElementById('f-desc').value.trim();
+
+    if (!name) {
+      document.getElementById('f-name').style.borderColor = 'var(--accent)';
+      document.getElementById('f-name').focus();
+      return;
+    }
+
+    const place = { name, category, lat, lng, address, description };
+
+    fetch('/api/places', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(place)
+    })
+      .then(r => r.json())
+      .then(res => {
+        place.id = res.id;
+        map.closePopup();
+        createMarker(place, true);
+      });
+  };
+
+  /* ── ФИЛЬТРЫ ── */
+  document.getElementById('filters').addEventListener('click', e => {
+    const btn = e.target.closest('.filter-btn');
+    if (!btn) return;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeFilter = btn.dataset.cat;
+    allMarkers.forEach(m => {
+      const show = activeFilter === 'all' || m._placeCategory === activeFilter;
+      m.setOpacity(show ? 1 : 0.15);
+      const el = m.getElement();
+      if (el) el.style.pointerEvents = show ? 'auto' : 'none';
+    });
+    updateCount();
+  });
+
+  /* ── СТИЛИ КАРТЫ ── */
+  document.querySelectorAll('.style-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.style-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      map.removeLayer(currentLayer);
+      currentLayer = tileLayers[btn.dataset.style].addTo(map);
+    });
+  });
+
+  /* ── КООРДИНАТЫ КУРСОРА ── */
+  map.on('mousemove', function(e) {
+    const lat = e.latlng.lat.toFixed(4);
+    const lng = e.latlng.lng.toFixed(4);
+    document.getElementById('coords').textContent = lat + ', ' + lng;
+  });
+
+  map.on('mouseout', function() {
+    document.getElementById('coords').textContent = '—';
+  });
+
+</script>
+</body>
+</html>
